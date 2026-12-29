@@ -3,51 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f8f6">
+  <meta name="theme-color" content="#f6f2ee">
   <meta name="description" content="校园外卖拼单分账工具，订单和金额都在浏览器本地计算。">
   <title>校园拼单 · 一起点，算清楚</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2353637b'/%3E%3Cpath d='M13 29h38a19 19 0 0 1-38 0Zm13 21h12m-9-28c-4-4 4-6 0-10m9 10c-4-4 4-6 0-10' fill='none' stroke='%23faecee' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" type="image/svg+xml">
   <link rel="stylesheet" href="tailwind-fallback.css">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=7">
   <script src="app.js?v=5" defer></script>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
-  <div class="mx-auto max-w-6xl px-4 pb-12 pt-6 sm:px-6 lg:px-8">
-    <header class="mb-7 flex items-center justify-between gap-4">
+  <div class="site-shell mx-auto max-w-6xl px-4 pb-12 pt-6 sm:px-6 lg:px-8">
+    <header class="site-header mb-7 flex items-center justify-between gap-4">
       <a class="flex items-center gap-3 text-inherit no-underline" href="./" aria-label="校园拼单首页">
-        <span class="brand-mark">饭</span>
+        <span class="brand-mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 28 28" fill="none"><path d="M4 13h20a10 10 0 0 1-20 0Zm6 11h8m-7-15c-2-2 2-3 0-5m6 5c-2-2 2-3 0-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <span>
           <span class="block text-lg font-extrabold tracking-tight text-slate-900">校园拼单</span>
           <span class="block text-xs text-slate-500">一起点，算清楚</span>
         </span>
       </a>
-      <span class="hidden rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 sm:inline-flex">
-        纯前端 · 本地计算
+      <span class="hidden local-badge">
+        <span aria-hidden="true" class="online-dot"></span> 本地处理 · 图片不上传
       </span>
     </header>
 
-    <section class="hero-panel relative mb-7 overflow-hidden rounded-3xl px-6 py-7 text-white sm:px-9 sm:py-9">
-      <div class="relative z-10 max-w-2xl">
-        <div class="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-emerald-50">
-          <span class="h-2 w-2 rounded-full bg-lime-300"></span>宿舍拼单小帮手
+    <section class="hero-panel" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="hero-kicker"><span></span> 宿舍拼单小帮手</p>
+        <h1 id="hero-title">一起点，<br>各自算清。</h1>
+        <p class="hero-description">从外卖截图到微信群账单。<br>谁点了什么、该转多少钱，一眼看清。</p>
+        <div class="hero-actions">
+          <a href="#ocr-title" class="hero-start">开始拼单 <span aria-hidden="true">↓</span></a>
+          <a href="#items-title" class="hero-secondary">手动录入</a>
         </div>
-        <h1 class="text-3xl font-black leading-tight tracking-tight sm:text-4xl">每份都认领，<br class="sm:hidden">每一分都算清。</h1>
-        <p class="mt-3 max-w-xl text-sm leading-6 text-emerald-50/85 sm:text-base">录入商品和费用，自动分摊优惠、打包费与配送费。金额由前端独立核算，合计对不上就不能复制。</p>
       </div>
-      <div class="hero-sticker" aria-hidden="true">￥</div>
+      <svg class="hero-art" viewBox="0 0 360 295" fill="none" aria-hidden="true" focusable="false">
+        <circle cx="185" cy="146" r="118" fill="#b7c3d6" opacity=".54"/>
+        <circle cx="185" cy="146" r="129" stroke="#7b8eaa" stroke-opacity=".35" stroke-dasharray="2 7"/>
+        <path d="M56 96v28m-14-14h28m245-20v26m-13-13h26M86 218v16m-8-8h16" stroke="#806577" stroke-width="2.5" stroke-linecap="round"/>
+        <g transform="translate(152 37) rotate(12 62 91)">
+          <path d="M7 0h110a7 7 0 0 1 7 7v173l-10-7-10 7-10-7-10 7-10-7-10 7-10-7-10 7-10-7-10 7-10-7-14 7V7a7 7 0 0 1 7-7Z" fill="#706884" opacity=".28" transform="translate(8 8)"/>
+          <path d="M7 0h110a7 7 0 0 1 7 7v173l-10-7-10 7-10-7-10 7-10-7-10 7-10-7-10 7-10-7-10 7-10-7-14 7V7a7 7 0 0 1 7-7Z" fill="#fff9f2"/>
+          <text x="17" y="35" font-family="system-ui,sans-serif" font-size="17" font-weight="800" fill="#444c65">拼单小票</text>
+          <path d="M17 51h90M17 151h90" stroke="#9e8b9b" stroke-dasharray="3 4"/>
+          <path d="M18 72h42m-42 17h33m-33 17h42m-42 27h38m24-61h24m-20 17h20m-26 17h26m-21 27h21" stroke="#8d9ab4" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(56 127) rotate(-13 55 54)">
+          <path d="M12 32h90l-12 73H24L12 32Z" fill="#706884" opacity=".34" transform="translate(5 6)"/>
+          <path d="M12 32h90l-12 73H24L12 32Z" fill="#c99ba8" stroke="#4b5067" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M12 32 2 9h110l-10 23H12Z" fill="#eed8dd" stroke="#4b5067" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M57 9v23m-45 0 12 73" stroke="#4b5067" stroke-width="2" stroke-linecap="round"/>
+          <ellipse cx="57" cy="67" rx="19" ry="17" fill="#f4e3e1"/>
+          <path d="M46 69q11 15 22 0H46Zm5-5c0-5 5-5 5-10m4 10c0-5 5-5 5-10" stroke="#4b5067" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <g transform="translate(255 191) rotate(10 35 25)">
+          <rect x="3" y="5" width="70" height="45" rx="13" fill="#706884" opacity=".3"/>
+          <rect width="70" height="45" rx="13" fill="#dcd6ee" stroke="#4b5067" stroke-width="2"/>
+          <path d="m25 23 7 7 14-15" stroke="#4b5067" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+      </svg>
     </section>
 
-    <main class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,.7fr)]">
+    <main class="workspace-grid grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,.7fr)]">
       <div class="space-y-6">
         <section class="panel p-5 sm:p-6" aria-labelledby="ocr-title">
           <div class="section-title-row">
             <div>
-              <p class="eyebrow">01 / ORDER IMAGE</p>
+              <p class="eyebrow">01 / 截图导入</p>
               <h2 id="ocr-title" class="section-title">从订单截图识别</h2>
             </div>
             <span class="section-icon">图</span>
           </div>
-          <div class="mt-4 rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/50 p-4 sm:p-5">
+          <div class="upload-zone mt-4 rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/50 p-4 sm:p-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div class="min-w-0">
                 <p class="text-sm font-bold text-slate-800">上传外卖订单截图</p>
@@ -77,7 +103,7 @@
         <section id="ocr-drafts-section" class="panel hidden p-5 sm:p-6" aria-labelledby="ocr-drafts-title">
           <div class="section-title-row">
             <div>
-              <p class="eyebrow">CHECK BEFORE ADDING</p>
+              <p class="eyebrow">核对后入账</p>
               <h2 id="ocr-drafts-title" class="section-title">识别草稿：商品名和售价</h2>
             </div>
             <span class="draft-count" id="draft-count"></span>
@@ -94,7 +120,7 @@
         <section class="panel p-5 sm:p-6" aria-labelledby="people-title">
           <div class="section-title-row">
             <div>
-              <p class="eyebrow">02 / PEOPLE</p>
+              <p class="eyebrow">02 / 成员</p>
               <h2 id="people-title" class="section-title">谁一起拼单</h2>
             </div>
             <button id="add-person-button" class="subtle-button" type="button">＋ 加一位</button>
@@ -106,11 +132,11 @@
           <div class="p-5 pb-4 sm:px-6 sm:pt-6">
             <div class="section-title-row">
               <div>
-                <p class="eyebrow">03 / ITEMS</p>
+                <p class="eyebrow">03 / 商品</p>
                 <h2 id="items-title" class="section-title">商品认领</h2>
               </div>
               <div class="flex gap-2">
-                <button id="demo-button" class="subtle-button" type="button">载入示例</button>
+                <button id="demo-button" class="subtle-button" type="button">试用示例</button>
                 <button id="add-item-button" class="primary-small" type="button">＋ 加商品</button>
               </div>
             </div>
@@ -133,7 +159,7 @@
               还没有商品，先添加一行或上传订单截图识别。
             </div>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3.5 text-sm sm:px-6">
+          <div class="goods-strip flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3.5 text-sm sm:px-6">
             <span class="text-slate-500">商品原价总和</span>
             <strong id="goods-total" class="text-base font-extrabold tabular-nums text-slate-900">¥0.00</strong>
           </div>
@@ -142,7 +168,7 @@
         <section class="panel p-5 sm:p-6" aria-labelledby="fees-title">
           <div class="section-title-row">
             <div>
-              <p class="eyebrow">04 / BILL</p>
+              <p class="eyebrow">04 / 费用</p>
               <h2 id="fees-title" class="section-title">优惠与费用</h2>
             </div>
             <span class="section-icon">算</span>
@@ -194,10 +220,10 @@
       </div>
 
       <aside class="space-y-6 lg:sticky lg:top-5">
-        <section class="panel p-5 sm:p-6" aria-labelledby="settlement-title">
+        <section class="panel settlement-panel p-5 sm:p-6" aria-labelledby="settlement-title">
           <div class="section-title-row">
             <div>
-              <p class="eyebrow">05 / SETTLEMENT</p>
+              <p class="eyebrow">05 / 结算</p>
               <h2 id="settlement-title" class="section-title">分账结果</h2>
             </div>
             <span class="section-icon">￥</span>

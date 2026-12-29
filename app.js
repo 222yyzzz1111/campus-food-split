@@ -86,7 +86,7 @@ function releaseWorker() {
 function getOcrWorker() {
   clearTimeout(idleWorkerTimer)
   if (!workerPromise) {
-    workerPromise = loadTesseract().then(tesseract => tesseract.createWorker('chi_sim+eng', 1, {
+    workerPromise = loadTesseract().then(tesseract => tesseract.createWorker('chi_sim', 1, {
       workerPath: new URL('worker.min.js', ocrAssets).href,
       workerBlobURL: false,
       corePath: ocrAssets.href,

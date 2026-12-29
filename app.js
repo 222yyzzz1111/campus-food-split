@@ -20,6 +20,43 @@ const resultPlaceholder = document.querySelector('#result-placeholder')
 const resultContent = document.querySelector('#result-content')
 const validationMessage = document.querySelector('#validation-message')
 const copyButton = document.querySelector('#copy-button')
+const payerSelect = document.querySelector('#payer-select')
+const amountCheck = document.querySelector('#amount-check')
+const moneyIds = ['discount-input', 'packing-input', 'delivery-input', 'actual-input']
+let ocrFile = null
+
+function updateAmountCheck(total) {
+  const values = moneyIds.map(id => document.getElementById(id).value)
+  const [discount, packing, delivery, actual] = values.map((value, i) => value === '' && i < 3 ? 0 : parseMoney(value))
+  amountCheck.dataset.state = ''
+  if (!state.items.length || total === null || [discount, packing, delivery].includes(null)) {
+    amountCheck.textContent = '填好商品与费用后，这里会显示账单合计。'
+    return
+  }
+  if (discount > total) {
+    amountCheck.textContent = '优惠不能超过商品原价合计。'
+    amountCheck.dataset.state = 'error'
+    return
+  }
+  const expected = total - discount + packing + delivery
+  const difference = actual === null ? null : actual - expected
+  amountCheck.textContent = difference === null ? `当前账单合计 ${formatMoney(expected)}，请按付款页核对实付。`
+    : difference === 0 ? `账单合计与实付一致：${formatMoney(expected)}`
+    : `账单合计 ${formatMoney(expected)}，实付${difference > 0 ? '多' : '少'} ${formatMoney(Math.abs(difference))}。请核对商品与费用。`
+  amountCheck.dataset.state = difference === 0 ? 'ok' : difference === null ? '' : 'error'
+}
+
+function renderPayer() {
+  const previous = payerSelect.value
+  payerSelect.replaceChildren(makeElement('option', '', '不指定，仅列每人应付'))
+  payerSelect.options[0].value = ''
+  for (const person of getPeopleNames()) {
+    const option = makeElement('option', '', person.name)
+    option.value = person.id
+    payerSelect.append(option)
+  }
+  payerSelect.value = [...payerSelect.options].some(option => option.value === previous) ? previous : ''
+}
 const imageInput = document.querySelector('#image-input')
 const imagePreviewWrap = document.querySelector('#image-preview-wrap')
 const imagePreview = document.querySelector('#image-preview')
@@ -30,14 +67,75 @@ const draftsList = document.querySelector('#ocr-drafts-list')
 const draftCount = document.querySelector('#draft-count')
 const confirmDraftsCheckbox = document.querySelector('#confirm-drafts-checkbox')
 const addConfirmedDraftsButton = document.querySelector('#add-confirmed-drafts')
+const ocrAssets = new URL('./ocr/', document.baseURI)
+const originalOcr = document.querySelector('#ocr-original')
+const pasteInput = document.querySelector('#ocr-paste')
+const pasteButton = document.querySelector('#ocr-paste-button')
+let recognizedOriginal = false
 let tesseractLoadPromise = null
+let workerPromise = null
+let idleWorkerTimer
+
+function releaseWorker() {
+  clearTimeout(idleWorkerTimer)
+  const pending = workerPromise
+  workerPromise = null
+  pending?.then(worker => worker.terminate()).catch(() => {})
+}
+
+function getOcrWorker() {
+  clearTimeout(idleWorkerTimer)
+  if (!workerPromise) {
+    workerPromise = loadTesseract().then(tesseract => tesseract.createWorker('chi_sim+eng', 1, {
+      workerPath: new URL('worker.min.js', ocrAssets).href,
+      workerBlobURL: false,
+      corePath: ocrAssets.href,
+      langPath: ocrAssets.href,
+      logger: ({ status, progress }) => {
+        if (!status || recognizeButton.disabled === false) return
+        const percent = Number.isFinite(progress) ? ` ${Math.round(progress * 100)}%` : ''
+        if (status.includes('language')) setOcrStatus(`正在准备中文识别模型（第一次较久）${percent}`)
+        else if (status.includes('recogniz')) setOcrStatus(`正在本机识别${percent}`)
+      }
+    })).catch(error => {
+      workerPromise = null
+      throw error
+    })
+  }
+  return workerPromise
+}
+
+async function prepareOcrImage(file) {
+  if (originalOcr.checked) return file
+  try {
+    await imagePreview.decode()
+    const { naturalWidth: width, naturalHeight: height } = imagePreview
+    if (!width || !height) return file
+    const scale = Math.min(1, 1500 / width, Math.sqrt(2300000 / (width * height)))
+    if (scale === 1) return file
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(width * scale))
+    canvas.height = Math.max(1, Math.round(height * scale))
+    const context = canvas.getContext('2d', { alpha: false })
+    if (!context) return file
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(imagePreview, 0, 0, canvas.width, canvas.height)
+    const result = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+    canvas.width = canvas.height = 1
+    return result || file
+  } catch {
+    return file
+  }
+}
 
 function loadTesseract() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract)
   if (!tesseractLoadPromise) {
     tesseractLoadPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script')
-      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
+      script.src = new URL('tesseract.min.js', ocrAssets).href
       script.async = true
       script.onload = () => {
         if (window.Tesseract) resolve(window.Tesseract)
@@ -45,7 +143,7 @@ function loadTesseract() {
       }
       script.onerror = () => {
         script.remove()
-        reject(new Error('无法下载 OCR 引擎，请检查网络或 CDN 访问。'))
+        reject(new Error('无法加载 OCR 引擎，请检查网络。'))
       }
       document.head.append(script)
     }).catch(error => {
@@ -125,6 +223,7 @@ function renderPeople() {
     }
     peopleList.append(card)
   }
+  renderPayer()
 }
 
 function renderItems() {
@@ -172,12 +271,14 @@ function renderItems() {
     const select = makeElement('select', 'item-select')
     select.dataset.itemField = 'personId'
     select.setAttribute('aria-label', `${item.name || '商品'}的认领人`)
-    for (const [index, person] of getPeopleNames().entries()) {
+    const placeholder = makeElement('option', '', '选择认领人')
+    placeholder.value = ''
+    select.append(placeholder)
+    for (const person of getPeopleNames()) {
       const option = makeElement('option', '', person.name)
       option.value = person.id
       option.selected = item.personId === person.id
       select.append(option)
-      if (!item.personId && index === 0) select.value = person.id
     }
     personCell.append(select)
 
@@ -189,7 +290,9 @@ function renderItems() {
     remove.dataset.removeItem = item.id
     deleteCell.append(remove)
 
-    row.append(nameCell, priceCell, quantityCell, personCell, deleteCell)
+    const cells = [nameCell, priceCell, quantityCell, personCell, deleteCell]
+    ;['商品', '单价（元）', '数量', '认领人'].forEach((label, index) => { cells[index].dataset.label = label })
+    row.append(...cells)
     itemsBody.append(row)
   }
   updateGoodsTotal()
@@ -208,7 +311,7 @@ function syncItemsFromDom() {
   })
 }
 
-function itemSubtotals(items, people) {
+function itemSubtotals(items, people, requireOwner = true) {
   const totals = people.map(() => 0)
   const peopleIndex = new Map(people.map((person, index) => [person.id, index]))
   let total = 0
@@ -219,8 +322,8 @@ function itemSubtotals(items, people) {
     const lineTotal = price * quantity
     if (!Number.isSafeInteger(lineTotal)) return null
     const index = peopleIndex.get(item.personId)
-    if (index === undefined) return null
-    totals[index] = addSafe(totals[index], lineTotal)
+    if (index === undefined && requireOwner) return null
+    if (index !== undefined) totals[index] = addSafe(totals[index], lineTotal)
     total = addSafe(total, lineTotal)
   }
   return { totals, total }
@@ -228,8 +331,9 @@ function itemSubtotals(items, people) {
 
 function updateGoodsTotal() {
   syncItemsFromDom()
-  const totals = itemSubtotals(state.items, state.people)
+  const totals = itemSubtotals(state.items, state.people, false)
   goodsTotal.textContent = totals ? formatMoney(totals.total) : '检查商品金额'
+  updateAmountCheck(totals?.total ?? null)
 }
 
 function allocateEvenly(total, count) {
@@ -290,12 +394,12 @@ function setValidation(text, valid = false) {
 }
 
 function renderSettlement(settlement) {
-  const { people, original, discounts, fees, shares, costs, mode, feeMode } = settlement
+  const { people, original, discounts, fees, shares, costs, mode, feeMode, payer } = settlement
   document.querySelector('#shares-list').replaceChildren()
   for (const [index, person] of people.entries()) {
     const card = makeElement('div', 'share-card')
     const description = makeElement('div', 'share-person')
-    description.append(makeElement('strong', '', person.name))
+    description.append(makeElement('strong', '', payer?.id === person.id ? `${person.name}（已垫付）` : person.name))
     description.append(makeElement('small', '', `商品 ${formatMoney(original[index])} · 优惠 -${formatMoney(discounts[index])} · 费用 +${formatMoney(fees[index])}`))
     card.append(description, makeElement('span', 'share-amount', formatMoney(shares[index])))
     document.querySelector('#shares-list').append(card)
@@ -368,17 +472,12 @@ function calculate() {
       throw new Error(`分账校验失败：个人应付合计 ${formatMoney(sum)}，订单实付 ${formatMoney(actual)}。结果已锁定，不能复制。`)
     }
 
-    let feeParts = fees
-    if (feeMode === 'proportional') {
-      const packingParts = allocateByWeights(packing, original.totals)
-      const deliveryParts = allocateByWeights(delivery, original.totals)
-      feeParts = packingParts.map((packingPart, index) => packingPart + deliveryParts[index])
-    }
     renderSettlement({
       people,
       original: original.totals,
       discounts,
-      fees: feeParts,
+      fees,
+      payer: people.find(person => person.id === payerSelect.value),
       shares,
       costs: { goods: original.total, discount, packing, delivery },
       total: sum,
@@ -401,7 +500,13 @@ function settlementText(settlement) {
   const feeName = settlement.feeMode === 'equal' ? '打包费和配送费平摊' : '打包费和配送费按商品金额比例分摊'
   return [
     '🍜 校园拼单分账',
-    ...settlement.people.map((person, index) => `${person.name}：${formatMoney(settlement.shares[index])}`),
+    ...(settlement.payer ? [`垫付人：${settlement.payer.name}`] : []),
+    ...settlement.people.map((person, index) => {
+      const amount = formatMoney(settlement.shares[index])
+      if (!settlement.payer) return `${person.name}：${amount}`
+      if (person.id === settlement.payer.id) return `${person.name}：自付 ${amount}（已垫付）`
+      return settlement.shares[index] ? `${person.name} → ${settlement.payer.name}：${amount}` : `${person.name}：无需转账`
+    }),
     `订单实付：${formatMoney(settlement.total)}`,
     `分摊方式：${modeName}；${feeName}`,
     '金额已校验一致，请大家核对订单明细～'
@@ -432,19 +537,20 @@ async function copySettlement() {
 }
 
 function addItem(item = {}) {
-  const personId = state.people[0]?.id || ''
   state.items.push({
     id: `item-${state.nextItem++}`,
     name: item.name || '',
     price: item.price || '',
     quantity: item.quantity || '1',
-    personId: item.personId || personId
+    personId: item.personId || ''
   })
   renderItems()
   markDirty()
 }
 
 function loadDemo() {
+  if ((state.items.length || state.drafts.length || document.getElementById('actual-input').value) &&
+      !window.confirm('示例会替换当前商品与费用，确定加载吗？')) return
   state.items = [
     { id: `item-${state.nextItem++}`, name: '珍珠奶茶', price: '12.50', quantity: '1', personId: state.people[0].id },
     { id: `item-${state.nextItem++}`, name: '鸡排饭', price: '21.90', quantity: '1', personId: state.people[1 % state.people.length].id },
@@ -459,7 +565,7 @@ function loadDemo() {
 }
 
 function cleanOcrText(text) {
-  return text.replace(/\s+/g, ' ').trim()
+  return text.normalize('NFKC').replace(/(\p{Script=Han})\s+(?=\p{Script=Han})/gu, '$1').replace(/\s+/g, ' ').trim()
 }
 
 function priceToken(line) {
@@ -591,6 +697,9 @@ function setOcrStatus(text, isError = false) {
 imageInput.addEventListener('change', () => {
   const file = imageInput.files?.[0]
   if (!file) return
+  ocrFile = null
+  recognizedOriginal = false
+  originalOcr.checked = false
   if (!file.type.startsWith('image/')) {
     setOcrStatus('请选择图片文件。', true)
     return
@@ -599,7 +708,7 @@ imageInput.addEventListener('change', () => {
   state.imageUrl = URL.createObjectURL(file)
   imagePreview.src = state.imageUrl
   imagePreviewWrap.classList.remove('hidden')
-  setOcrStatus('图片已载入。点击“本地 OCR 识别截图”；首次使用会下载引擎和中文模型。')
+  setOcrStatus('图片已载入。点击“本地 OCR 识别截图”；第一次需要加载模型。也可以直接粘贴订单文字。')
 })
 
 recognizeButton.addEventListener('click', async () => {
@@ -608,52 +717,52 @@ recognizeButton.addEventListener('click', async () => {
     setOcrStatus('请先选择一张订单截图。', true)
     return
   }
-  recognizeButton.disabled = true
-  recognizeButton.textContent = '正在准备 OCR…'
-  let worker = null
+  const fullResolution = originalOcr.checked
+  if (ocrFile === file && (!fullResolution || recognizedOriginal)) {
+    setOcrStatus('这张截图已经识别过。可手动补漏；如果字太小，也可用原图重试。')
+    return
+  }
+  if (ocrFile === file && fullResolution && !state.drafts.length &&
+      !window.confirm('若已入账，请不要重复加入同一个商品。继续用原图识别吗？')) return
+  if (state.drafts.length && !window.confirm('新的识别结果将替换尚未确认的草稿，已加入的商品不受影响。继续吗？')) return
+  recognizeButton.disabled = imageInput.disabled = originalOcr.disabled = pasteButton.disabled = true
+  recognizeButton.textContent = '正在准备识别…'
+  setOcrStatus('第一次需要加载模型；同一页面再识别会复用引擎。')
   try {
-    const tesseract = await loadTesseract()
-    worker = await tesseract.createWorker('chi_sim+eng', 1, {
-      workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
-      corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
-      langPath: 'https://tessdata.projectnaptha.com/4.0.0',
-      logger: progress => {
-        if (!progress.status) return
-        const percent = Number.isFinite(progress.progress) ? ` ${Math.round(progress.progress * 100)}%` : ''
-        if (progress.status.includes('language')) {
-          setOcrStatus(`正在下载简体中文 OCR 模型（首次使用会稍久）${percent}`)
-        } else if (progress.status.includes('core') || progress.status.includes('worker')) {
-          setOcrStatus(`正在准备本地 OCR 引擎${percent}`)
-        } else if (progress.status.includes('recogniz')) {
-          setOcrStatus(`正在本机识别图片文字${percent}`)
-        }
-      }
-    })
-    const { data } = await worker.recognize(file)
-    const lines = data.lines?.map(line => ({ text: line.text, bbox: line.bbox })).filter(line => line.text) ||
-      data.text.split(/\r?\n/)
+    const [worker, source] = await Promise.all([getOcrWorker(), prepareOcrImage(file)])
+    const { data } = await worker.recognize(source)
+    const lines = data.lines?.length ? data.lines.filter(line => line.text) : data.text.split(/\r?\n/)
     const candidates = extractOcrProductDrafts(lines)
-    if (candidates.length === 0) {
-      setOcrStatus('没有找到同时匹配商品名称和售价的条目。无关文字已忽略；请检查截图，或手动补充商品行。', true)
+    if (!candidates.length) {
+      setOcrStatus('没找到商品和价格。可换一张只截商品区的截图、勾选原图重试，或直接粘贴订单文字。', true)
       return
     }
-    state.drafts.push(...candidates)
+    state.drafts = candidates
+    ocrFile = file
+    recognizedOriginal = fullResolution
     renderDrafts()
-    setOcrStatus(`找到 ${candidates.length} 条“商品名称 + 售价”草稿。请核对并确认后，才会加入分账商品表。`)
-  } catch (error) {
-    const detail = error?.message ? `（${error.message}）` : ''
-    setOcrStatus(`本地 OCR 无法启动或识别失败${detail}。请检查网络后重试，也可手动修正商品行。`, true)
+    setOcrStatus(`找到 ${candidates.length} 条草稿。请核对名称、单价和数量后再入账。`)
+  } catch {
+    releaseWorker()
+    setOcrStatus('截图识别没成功。可以重试，也可以直接粘贴订单文字或手动录入。', true)
   } finally {
-    if (worker) {
-      try {
-        await worker.terminate()
-      } catch (error) {
-        console.error('OCR worker cleanup failed:', error)
-      }
-    }
-    recognizeButton.disabled = false
-    recognizeButton.textContent = '本地 OCR 识别截图'
+    if (workerPromise) idleWorkerTimer = setTimeout(releaseWorker, 120000)
+    recognizeButton.disabled = imageInput.disabled = originalOcr.disabled = pasteButton.disabled = false
+    recognizeButton.textContent = '识别截图'
   }
+})
+
+pasteButton.addEventListener('click', () => {
+  const candidates = extractOcrProductDrafts(pasteInput.value.slice(0, 12000).split(/\r?\n/))
+  if (!candidates.length) {
+    setOcrStatus('没找到商品和价格。试试每行写一个商品，例如：鸡排饭 18.50。', true)
+    return
+  }
+  if (state.drafts.length && !window.confirm('新文字将替换尚未确认的草稿，继续吗？')) return
+  state.drafts = candidates
+  pasteInput.value = ''
+  renderDrafts()
+  setOcrStatus(`从文字整理出 ${candidates.length} 条商品草稿，不需要加载 OCR。请核对后再入账。`)
 })
 
 draftsList.addEventListener('input', event => {
@@ -715,6 +824,7 @@ peopleList.addEventListener('input', event => {
   for (const option of itemsBody.querySelectorAll(`option[value="${personId}"]`)) {
     option.textContent = person.name || '未命名同学'
   }
+  renderPayer()
   markDirty()
 })
 
@@ -722,9 +832,8 @@ peopleList.addEventListener('click', event => {
   const personId = event.target.closest('[data-remove-person]')?.dataset.removePerson
   if (!personId || state.people.length <= 1) return
   state.people = state.people.filter(person => person.id !== personId)
-  const fallbackId = state.people[0].id
   for (const item of state.items) {
-    if (item.personId === personId) item.personId = fallbackId
+    if (item.personId === personId) item.personId = ''
   }
   renderPeople()
   renderItems()
@@ -755,10 +864,11 @@ for (const input of document.querySelectorAll('.money-field input, input[name="d
   input.addEventListener('change', markDirty)
 }
 
+payerSelect.addEventListener('change', markDirty)
 document.querySelector('#calculate-button').addEventListener('click', calculate)
 copyButton.addEventListener('click', copySettlement)
 
 renderPeople()
 renderItems()
 renderDrafts()
-setOcrStatus('可在浏览器本地识别订单截图。首次使用需联网下载 OCR 引擎和简体中文模型，图片本身不会上传。')
+setOcrStatus('截图和粘贴文字都在本机处理，不会上传。')

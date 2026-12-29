@@ -1,0 +1,6 @@
+Tesseract.js 5.1.1: https://github.com/naptha/tesseract.js
+Tesseract.js-core: https://github.com/naptha/tesseract.js-core
+Data: @tesseract.js-data/chi_sim and @tesseract.js-data/eng (4.0.0_best_int)
+Data repository: https://github.com/naptha/tessdata
+Upstream Tesseract models: https://github.com/tesseract-ocr/tessdata_best
+These third-party files are unmodified; see included licenses.

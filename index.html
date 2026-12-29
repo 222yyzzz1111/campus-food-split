@@ -8,8 +8,8 @@
   <title>校园拼单 · 一起点，算清楚</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="tailwind-fallback.css">
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="app.js?v=3" defer></script>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
   <div class="mx-auto max-w-6xl px-4 pb-12 pt-6 sm:px-6 lg:px-8">
@@ -51,7 +51,7 @@
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div class="min-w-0">
                 <p class="text-sm font-bold text-slate-800">上传外卖订单截图</p>
-                <p class="mt-1 text-xs leading-5 text-slate-500">Tesseract.js 在浏览器本地识别，不会上传截图。首次使用需联网下载引擎和中文模型。</p>
+                <p class="mt-1 text-xs leading-5 text-slate-500">截图在浏览器本地识别，不会上传。第一次需要加载轻量模型。</p>
               </div>
               <label class="upload-button shrink-0">
                 <input id="image-input" type="file" accept="image/*" class="sr-only">
@@ -60,8 +60,16 @@
             </div>
             <div id="image-preview-wrap" class="mt-4 hidden">
               <img id="image-preview" class="max-h-56 w-full rounded-xl border border-slate-200 bg-white object-contain" alt="外卖订单截图预览">
-              <button id="recognize-button" type="button" class="secondary-button mt-3 w-full sm:w-auto">本地 OCR 识别截图</button>
+              <button id="recognize-button" type="button" class="secondary-button mt-3 w-full sm:w-auto">识别截图</button>
+              <label class="ocr-retry"><input id="ocr-original" type="checkbox"> 小字没认全？用原图识别（较慢）</label>
             </div>
+            <details class="ocr-paste">
+              <summary>不等 OCR：粘贴订单文字</summary>
+              <p>可以在相册里用实况文本复制订单文字。每行一个商品，例如：鸡排饭 18.50。</p>
+              <label class="sr-only" for="ocr-paste">订单文字</label>
+              <textarea id="ocr-paste" rows="3" maxlength="12000" placeholder="鸡排饭 18.50&#10;珍珠奶茶 12.50"></textarea>
+              <button id="ocr-paste-button" class="secondary-button" type="button">整理成商品草稿</button>
+            </details>
             <p id="ocr-status" class="mt-3 text-xs leading-5 text-slate-500" role="status" aria-live="polite"></p>
           </div>
         </section>
@@ -106,7 +114,7 @@
                 <button id="add-item-button" class="primary-small" type="button">＋ 加商品</button>
               </div>
             </div>
-            <p class="mt-2 text-xs text-slate-500">每行商品由一位同学认领；同款想拆分给不同人，可添加两行。</p>
+            <p class="mt-2 text-xs text-slate-500">请为每行选一位认领人；同款分给不同人，可拆成多行。</p>
           </div>
           <div class="table-scroll">
             <table class="items-table">
@@ -157,6 +165,7 @@
               <input id="actual-input" inputmode="decimal" type="number" min="0" step="0.01" placeholder="请按付款页填写" aria-label="订单实际支付总价">
             </label>
           </div>
+          <p id="amount-check" class="amount-check" aria-live="polite">填好商品与费用后，这里会显示账单合计。</p>
           <div class="mt-5 grid gap-4 md:grid-cols-2">
             <fieldset>
               <legend class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">优惠分摊模式</legend>
@@ -193,6 +202,8 @@
             </div>
             <span class="section-icon">￥</span>
           </div>
+          <label class="payer-field" for="payer-select"><strong>谁先付了整单？</strong><small>可选。选好后，群聊文本会写清转给谁。</small></label>
+          <select id="payer-select" class="item-select"></select>
           <button id="calculate-button" class="calculate-button mt-5 w-full" type="button">核对并计算</button>
           <div id="validation-message" class="mt-3 hidden rounded-xl border px-3.5 py-3 text-sm leading-5" role="status" aria-live="polite"></div>
           <div id="result-placeholder" class="result-placeholder mt-4">
@@ -216,7 +227,7 @@
             <span class="note-icon">i</span>
             <div>
               <h3 class="text-sm font-bold text-emerald-950">识别和算账分开</h3>
-              <p class="mt-1.5 text-xs leading-5 text-emerald-900/75">OCR 只在本地读取截图文字，首次使用会从 CDN 下载识别引擎和中文模型；图片不会上传。识别结果请人工复核，所有分账和总额校验都由前端代码独立计算。</p>
+              <p class="mt-1.5 text-xs leading-5 text-emerald-900/75">OCR 只在本地读取截图文字，首次使用会加载本站的识别引擎和轻量模型；图片不会上传。识别结果请人工复核，所有分账和总额校验都由前端代码独立计算。</p>
               <p class="mt-2 text-xs leading-5 text-emerald-900/75">本工具仅供同学拼单参考，最终金额建议人工核对。</p>
             </div>
           </div>

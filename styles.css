@@ -147,3 +147,30 @@ main > * { min-width: 0; }
 @media (min-width: 1024px) {
   main { grid-template-columns: minmax(0, 1.3fr) minmax(320px, .7fr); }
 }
+
+.amount-check { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #f2f6f3; color: #43574a; font-size: 13px; }
+.amount-check[data-state="ok"] { background: #e7f6eb; color: #176444; }
+.amount-check[data-state="error"] { background: #fff3de; color: #794715; }
+.payer-field { display: block; margin: 18px 0 7px; color: #34443a; font-size: 13px; }
+.payer-field small { display: block; margin-top: 3px; color: #526258; }
+.item-select:has(option[value=""]:checked) { border-color: #dbb66a; }
+
+@media (max-width: 640px) {
+  .items-table { display: block; min-width: 0; width: 100%; }
+  .items-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .items-table tbody { display: grid; gap: 9px; padding: 0 14px 12px; }
+  .items-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; border: 1px solid #e4eae5; border-radius: 12px; }
+  .items-table td, .items-table td:first-child, .items-table td:last-child { padding: 0; border: 0; min-width: 0; }
+  .items-table td:first-child, .items-table td:nth-child(4) { grid-column: 1 / -1; }
+  .items-table td:last-child { grid-column: 2; justify-self: end; }
+  .items-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: #526258; font-size: 12px; }
+  .items-table .item-input, .items-table .item-select { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+  .delete-item { width: 44px; height: 44px; border: 1px solid #e4eae5; color: #774943; }
+  .person-name, .draft-row input[type="text"], .draft-row input[type="number"], #payer-select { font-size: 16px; }
+}
+
+.ocr-retry { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: #43574a; font-size: 13px; }
+.ocr-paste { margin-top: 12px; color: #34443a; font-size: 14px; }
+.ocr-paste summary { cursor: pointer; font-weight: 700; }
+.ocr-paste p { margin: 8px 0; line-height: 1.5; }
+.ocr-paste textarea { display: block; width: 100%; margin-bottom: 8px; padding: 8px; border: 1px solid #cde4d2; border-radius: 9px; background: white; font-size: 16px; }

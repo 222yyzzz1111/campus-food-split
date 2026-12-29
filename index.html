@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <meta name="description" content="校园外卖拼单分账工具，订单和金额都在浏览器本地计算。">
+  <title>校园拼单 · 一起点，算清楚</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="tailwind-fallback.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+  <div class="mx-auto max-w-6xl px-4 pb-12 pt-6 sm:px-6 lg:px-8">
+    <header class="mb-7 flex items-center justify-between gap-4">
+      <a class="flex items-center gap-3 text-inherit no-underline" href="./" aria-label="校园拼单首页">
+        <span class="brand-mark">饭</span>
+        <span>
+          <span class="block text-lg font-extrabold tracking-tight text-slate-900">校园拼单</span>
+          <span class="block text-xs text-slate-500">一起点，算清楚</span>
+        </span>
+      </a>
+      <span class="hidden rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 sm:inline-flex">
+        纯前端 · 本地计算
+      </span>
+    </header>
+
+    <section class="hero-panel relative mb-7 overflow-hidden rounded-3xl px-6 py-7 text-white sm:px-9 sm:py-9">
+      <div class="relative z-10 max-w-2xl">
+        <div class="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-emerald-50">
+          <span class="h-2 w-2 rounded-full bg-lime-300"></span>宿舍拼单小帮手
+        </div>
+        <h1 class="text-3xl font-black leading-tight tracking-tight sm:text-4xl">每份都认领，<br class="sm:hidden">每一分都算清。</h1>
+        <p class="mt-3 max-w-xl text-sm leading-6 text-emerald-50/85 sm:text-base">录入商品和费用，自动分摊优惠、打包费与配送费。金额由前端独立核算，合计对不上就不能复制。</p>
+      </div>
+      <div class="hero-sticker" aria-hidden="true">￥</div>
+    </section>
+
+    <main class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,.7fr)]">
+      <div class="space-y-6">
+        <section class="panel p-5 sm:p-6" aria-labelledby="ocr-title">
+          <div class="section-title-row">
+            <div>
+              <p class="eyebrow">01 / ORDER IMAGE</p>
+              <h2 id="ocr-title" class="section-title">从订单截图识别</h2>
+            </div>
+            <span class="section-icon">图</span>
+          </div>
+          <div class="mt-4 rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/50 p-4 sm:p-5">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-slate-800">上传外卖订单截图</p>
+                <p class="mt-1 text-xs leading-5 text-slate-500">Tesseract.js 在浏览器本地识别，不会上传截图。首次使用需联网下载引擎和中文模型。</p>
+              </div>
+              <label class="upload-button shrink-0">
+                <input id="image-input" type="file" accept="image/*" class="sr-only">
+                选择图片
+              </label>
+            </div>
+            <div id="image-preview-wrap" class="mt-4 hidden">
+              <img id="image-preview" class="max-h-56 w-full rounded-xl border border-slate-200 bg-white object-contain" alt="外卖订单截图预览">
+              <button id="recognize-button" type="button" class="secondary-button mt-3 w-full sm:w-auto">本地 OCR 识别截图</button>
+            </div>
+            <p id="ocr-status" class="mt-3 text-xs leading-5 text-slate-500" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <section id="ocr-drafts-section" class="panel hidden p-5 sm:p-6" aria-labelledby="ocr-drafts-title">
+          <div class="section-title-row">
+            <div>
+              <p class="eyebrow">CHECK BEFORE ADDING</p>
+              <h2 id="ocr-drafts-title" class="section-title">识别草稿：商品名和售价</h2>
+            </div>
+            <span class="draft-count" id="draft-count"></span>
+          </div>
+          <p class="mt-2 text-xs leading-5 text-slate-500">草稿不会参与计算。请逐项核对商品名称和售价，改好后勾选确认再加入商品表。</p>
+          <div id="ocr-drafts-list" class="mt-4 space-y-2"></div>
+          <label class="draft-confirm mt-4">
+            <input id="confirm-drafts-checkbox" type="checkbox">
+            <span>我已人工核对勾选商品的名称和售价</span>
+          </label>
+          <button id="add-confirmed-drafts" class="confirm-drafts-button mt-3 w-full" type="button" disabled>确认选中商品并加入认领表</button>
+        </section>
+
+        <section class="panel p-5 sm:p-6" aria-labelledby="people-title">
+          <div class="section-title-row">
+            <div>
+              <p class="eyebrow">02 / PEOPLE</p>
+              <h2 id="people-title" class="section-title">谁一起拼单</h2>
+            </div>
+            <button id="add-person-button" class="subtle-button" type="button">＋ 加一位</button>
+          </div>
+          <div id="people-list" class="mt-4 grid gap-3 sm:grid-cols-2"></div>
+        </section>
+
+        <section class="panel overflow-hidden" aria-labelledby="items-title">
+          <div class="p-5 pb-4 sm:px-6 sm:pt-6">
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">03 / ITEMS</p>
+                <h2 id="items-title" class="section-title">商品认领</h2>
+              </div>
+              <div class="flex gap-2">
+                <button id="demo-button" class="subtle-button" type="button">载入示例</button>
+                <button id="add-item-button" class="primary-small" type="button">＋ 加商品</button>
+              </div>
+            </div>
+            <p class="mt-2 text-xs text-slate-500">每行商品由一位同学认领；同款想拆分给不同人，可添加两行。</p>
+          </div>
+          <div class="table-scroll">
+            <table class="items-table">
+              <thead>
+                <tr>
+                  <th scope="col">商品名称</th>
+                  <th scope="col">单价（元）</th>
+                  <th scope="col">数量</th>
+                  <th scope="col">认领人</th>
+                  <th scope="col"><span class="sr-only">操作</span></th>
+                </tr>
+              </thead>
+              <tbody id="items-body"></tbody>
+            </table>
+            <div id="empty-items" class="empty-items">
+              还没有商品，先添加一行或上传订单截图识别。
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3.5 text-sm sm:px-6">
+            <span class="text-slate-500">商品原价总和</span>
+            <strong id="goods-total" class="text-base font-extrabold tabular-nums text-slate-900">¥0.00</strong>
+          </div>
+        </section>
+
+        <section class="panel p-5 sm:p-6" aria-labelledby="fees-title">
+          <div class="section-title-row">
+            <div>
+              <p class="eyebrow">04 / BILL</p>
+              <h2 id="fees-title" class="section-title">优惠与费用</h2>
+            </div>
+            <span class="section-icon">算</span>
+          </div>
+          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+            <label class="money-field">
+              <span>满减优惠</span><span class="currency">¥</span>
+              <input id="discount-input" inputmode="decimal" type="number" min="0" step="0.01" value="0.00" aria-label="满减优惠金额">
+            </label>
+            <label class="money-field">
+              <span>打包费</span><span class="currency">¥</span>
+              <input id="packing-input" inputmode="decimal" type="number" min="0" step="0.01" value="0.00" aria-label="打包费金额">
+            </label>
+            <label class="money-field">
+              <span>配送费</span><span class="currency">¥</span>
+              <input id="delivery-input" inputmode="decimal" type="number" min="0" step="0.01" value="0.00" aria-label="配送费金额">
+            </label>
+            <label class="money-field actual-field">
+              <span>订单实际支付总价</span><span class="currency">¥</span>
+              <input id="actual-input" inputmode="decimal" type="number" min="0" step="0.01" placeholder="请按付款页填写" aria-label="订单实际支付总价">
+            </label>
+          </div>
+          <div class="mt-5 grid gap-4 md:grid-cols-2">
+            <fieldset>
+              <legend class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">优惠分摊模式</legend>
+              <label class="choice-card">
+                <input type="radio" name="discount-mode" value="proportional" checked>
+                <span><strong>按商品金额比例</strong><small>买得多的人分摊更多优惠</small></span>
+              </label>
+              <label class="choice-card mt-2">
+                <input type="radio" name="discount-mode" value="equal">
+                <span><strong>优惠平均分摊</strong><small>仅在有认领商品的同学间均分</small></span>
+              </label>
+            </fieldset>
+            <fieldset>
+              <legend class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">打包费 + 配送费</legend>
+              <label class="choice-card">
+                <input type="radio" name="fee-mode" value="equal" checked>
+                <span><strong>平摊</strong><small>所有拼单成员平均分担</small></span>
+              </label>
+              <label class="choice-card mt-2">
+                <input type="radio" name="fee-mode" value="proportional">
+                <span><strong>按商品金额比例</strong><small>按每个人商品原价占比分担</small></span>
+              </label>
+            </fieldset>
+          </div>
+        </section>
+      </div>
+
+      <aside class="space-y-6 lg:sticky lg:top-5">
+        <section class="panel p-5 sm:p-6" aria-labelledby="settlement-title">
+          <div class="section-title-row">
+            <div>
+              <p class="eyebrow">05 / SETTLEMENT</p>
+              <h2 id="settlement-title" class="section-title">分账结果</h2>
+            </div>
+            <span class="section-icon">￥</span>
+          </div>
+          <button id="calculate-button" class="calculate-button mt-5 w-full" type="button">核对并计算</button>
+          <div id="validation-message" class="mt-3 hidden rounded-xl border px-3.5 py-3 text-sm leading-5" role="status" aria-live="polite"></div>
+          <div id="result-placeholder" class="result-placeholder mt-4">
+            填好商品和实际支付总价后，点击“核对并计算”。
+          </div>
+          <div id="result-content" class="mt-4 hidden">
+            <div id="result-check" class="mb-3"></div>
+            <div id="shares-list" class="space-y-2"></div>
+            <div class="mt-4 rounded-xl bg-slate-50 p-3.5">
+              <div class="flex justify-between gap-3 text-xs text-slate-500"><span>商品原价合计</span><span id="summary-goods" class="tabular-nums"></span></div>
+              <div class="mt-2 flex justify-between gap-3 text-xs text-slate-500"><span>优惠 / 打包 / 配送</span><span id="summary-fees" class="tabular-nums text-right"></span></div>
+              <div class="mt-3 flex justify-between gap-3 border-t border-slate-200 pt-3 text-sm font-bold text-slate-800"><span>应付合计 = 实付</span><span id="summary-total" class="tabular-nums"></span></div>
+            </div>
+            <button id="copy-button" class="copy-button mt-4 w-full" type="button" disabled>复制微信群分账文本</button>
+            <p class="mt-2 text-center text-xs text-slate-400">仅校验一致后可复制</p>
+          </div>
+        </section>
+
+        <section class="note-card">
+          <div class="flex items-start gap-3">
+            <span class="note-icon">i</span>
+            <div>
+              <h3 class="text-sm font-bold text-emerald-950">识别和算账分开</h3>
+              <p class="mt-1.5 text-xs leading-5 text-emerald-900/75">OCR 只在本地读取截图文字，首次使用会从 CDN 下载识别引擎和中文模型；图片不会上传。识别结果请人工复核，所有分账和总额校验都由前端代码独立计算。</p>
+              <p class="mt-2 text-xs leading-5 text-emerald-900/75">本工具仅供同学拼单参考，最终金额建议人工核对。</p>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+    <footer class="mt-8 text-center text-xs text-slate-400">校园拼单 · 图片、订单和计算结果都只在当前浏览器中处理</footer>
+  </div>
+</body>
+</html>

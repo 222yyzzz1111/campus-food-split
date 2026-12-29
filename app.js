@@ -597,6 +597,66 @@ function cleanProductTitle(text, token) {
     .replace(/^[\s:：·•—-]+|[\s:：·•—-]+$/g, ' '))
 }
 
+// Some mobile order screens put the paid price in a right-hand column.
+// Use its position to distinguish per-item prices from order totals and list prices.
+function extractScreenOrderDrafts(data) {
+  const width = Math.max(0, ...(data.lines || []).map(line => line.bbox?.x1 || 0))
+  if (!width) return null
+  const rows = (data.lines || []).map(line => ({
+    text: cleanOcrText(line.text || ''),
+    box: line.bbox,
+    words: (line.words || []).filter(w => w.bbox && w.text).sort((a, b) => a.bbox.x0 - b.bbox.x0)
+  })).filter(row => row.box && row.text).sort((a, b) => a.box.y0 - b.box.y0)
+  const lowerSection = /^(?:配送费|运费|打包费|包装费|餐盒费|价格明细|总价|商品优惠|总优惠|订单合计|合计|总计|实付款)/
+  const start = rows.find(row => lowerSection.test(row.text))
+  const itemRows = rows.filter(row => !start || row.box.y0 < start.box.y0)
+  const centerY = box => (box.y0 + box.y1) / 2
+  const join = words => cleanOcrText(words.map(word => word.text).join(' '))
+  function rightPrice(words) {
+    if (!words.length || words[0].bbox.x0 < width * .71 ||
+        words.at(-1).bbox.x1 < width * .88) return null
+    const text = join(words).replace(/\s/g, '')
+    // Currency marks often appear as Y, * or # in the Chinese model.
+    const match = /^(?:[实祥]付|付)?[¥Yy羊#*￥]{0,2}(\d{1,5}(?:[.,]\d{1,2})?)$/.exec(text)
+    if (!match) return null
+    const cents = parseMoney(match[1].replace(',', '.'))
+    if (!cents || cents > 10000000) return null
+    return (cents / 100).toFixed(2)
+  }
+  function titleFrom(words) {
+    const middle = words.filter(w => w.bbox.x0 >= width * .185)
+    const prefix = join(words.filter(w => w.bbox.x0 < width * .185))
+    if (middle.length && (/^可选\s*\d+\s*件/.test(prefix) ||
+        (prefix && prefix.length <= 2 && words[0].bbox.x0 < width * .12 &&
+         middle[0].bbox.x0 - words[0].bbox.x1 > width * .06))) words = middle
+    const text = join(words).replace(/^[\p{P}\s]+/u, '').replace(/(?<=[\p{Script=Han}\d])\s+(?=[\p{Script=Han}\d()])/gu, '')
+      .replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/\s*[-–—]?\s*[x×]\s*\d+$/i, '')
+    // Option lists (e.g. pieces/flavours separated by slashes) are not products.
+    return isProductTitle(text) && !/[/／…]|^(?:去冰|少冰|少糖|无糖|常温|加冰)[。.]?$/.test(text) ? text : ''
+  }
+  const matches = []
+  for (const row of itemRows) {
+    const right = row.words.filter(w => w.bbox.x0 >= width * .72)
+    const left = row.words.filter(w => w.bbox.x0 < width * .72)
+    const price = rightPrice(right)
+    if (!price) continue
+    let name = titleFrom(left)
+    if (!left.length) {
+      // The OCR engine can report the price and title as separate lines.
+      const priceHeight = Math.max(1, row.box.y1 - row.box.y0)
+      const aligned = itemRows.filter(other => other !== row && other.words.length &&
+        other.box.x1 < width * .74 && Math.abs(centerY(other.box) - centerY(row.box)) <= priceHeight * .42)
+        .map(other => titleFrom(other.words)).filter(Boolean)
+      if (aligned.length === 1) name = aligned[0]
+    }
+    if (name) matches.push({ name, price })
+  }
+  if (!matches.length || (!start && matches.length < 2)) return null
+  return matches.map(({ name, price }, index) => ({
+    id: `screen-draft-${Date.now()}-${index}`, name, price, selected: false
+  }))
+}
+
 function extractOcrProductDrafts(lines) {
   const records = lines
     .map(line => typeof line === 'string'
@@ -732,7 +792,7 @@ recognizeButton.addEventListener('click', async () => {
     const [worker, source] = await Promise.all([getOcrWorker(), prepareOcrImage(file)])
     const { data } = await worker.recognize(source)
     const lines = data.lines?.length ? data.lines.filter(line => line.text) : data.text.split(/\r?\n/)
-    const candidates = extractOcrProductDrafts(lines)
+    const candidates = extractScreenOrderDrafts(data) || extractOcrProductDrafts(lines)
     if (!candidates.length) {
       setOcrStatus('没找到商品和价格。可换一张只截商品区的截图、勾选原图重试，或直接粘贴订单文字。', true)
       return
